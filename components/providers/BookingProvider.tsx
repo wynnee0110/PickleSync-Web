@@ -1,14 +1,15 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { COURTS_DATA } from '@/lib/courts';
 import { BookingReservation } from '@/types/booking';
 import { fetchBookingsFromAPI, cancelBookingAPI } from '@/lib/api/client';
+import { useAuth } from '@/components/providers/AuthProvider';
 
 interface BookingContextValue {
   bookings: BookingReservation[];
   addBooking: (reservation: BookingReservation) => void;
-  cancelBooking: (bookingId: string) => void;
+  cancelBooking: (bookingId: string) => Promise<void>;
+  refreshBookings: () => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
   myBookingsDrawerOpen: boolean;
@@ -23,46 +24,71 @@ export function useBooking(): BookingContextValue {
   return ctx;
 }
 
-export function BookingProvider({ children }: { children: React.ReactNode }) {
-  const [bookings, setBookings] = useState<BookingReservation[]>([
-    {
-      bookingId: 'BK-782194',
-      courtId: COURTS_DATA[0].id,
-      courtName: COURTS_DATA[0].name,
-      courtNumber: COURTS_DATA[0].courtNumber,
-      venue: COURTS_DATA[0].venue,
-      date: 'Today',
-      timeSlot: '07:00 PM',
-      durationMinutes: 90,
-      addOns: [
-        { id: 'paddle-selkirk', name: 'Selkirk Vanguard Control Pro', price: 8, quantity: 2 },
-        { id: 'balls-franklin', name: 'Franklin X-40 Performance Balls', price: 5, quantity: 1 },
-      ],
-      playerNames: ['You (Host)', 'Jordan Vance', 'Sam K.'],
-      splitPayment: true,
-      totalPrice: 200.0,
-      createdAt: '11:20 AM',
-      accessPassCode: 'SYNC-CRT1-9428',
-    },
-  ]);
+const GENERIC_PLACEHOLDER_NAMES = new Set([
+  'you (host)',
+  'guest player',
+  'member',
+  'guest',
+]);
 
+function belongsToCurrentUser(
+  booking: BookingReservation,
+  userEmail: string | undefined,
+  fullName: string | undefined
+): boolean {
+  if (booking.status === 'cancelled') return false;
+
+  const identifiers = [userEmail, fullName]
+    .map((v) => v?.trim().toLowerCase())
+    .filter((v): v is string => Boolean(v) && !GENERIC_PLACEHOLDER_NAMES.has(v!));
+
+  if (identifiers.length === 0) return false;
+
+  return booking.playerNames.some((name) => {
+    const normalized = name.trim().toLowerCase();
+    return identifiers.includes(normalized);
+  });
+}
+
+export function BookingProvider({ children }: { children: React.ReactNode }) {
+  const { user, profile, isLoading: isAuthLoading } = useAuth();
+  const [bookings, setBookings] = useState<BookingReservation[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [myBookingsDrawerOpen, setMyBookingsDrawerOpen] = useState(false);
 
-  // Sync with live Supabase database on mount
+  const userEmail = user?.email;
+  const profileFullName = profile?.fullName;
+
+  const refreshBookings = useCallback(async () => {
+    if (!user) {
+      setBookings([]);
+      return;
+    }
+    const live = await fetchBookingsFromAPI();
+    setBookings(live.filter((b) => belongsToCurrentUser(b, userEmail, profileFullName)));
+  }, [user, userEmail, profileFullName]);
+
+  // Sync only the signed-in user's own active bookings
   useEffect(() => {
+    if (isAuthLoading) return;
     let isMounted = true;
-    async function loadBookings() {
+
+    async function loadUserBookings() {
+      if (!user) {
+        if (isMounted) setBookings([]);
+        return;
+      }
       const live = await fetchBookingsFromAPI();
-      if (isMounted && live.length > 0) {
-        setBookings(live);
+      if (isMounted) {
+        setBookings(live.filter((b) => belongsToCurrentUser(b, userEmail, profileFullName)));
       }
     }
-    loadBookings();
+
+    loadUserBookings();
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isAuthLoading, user, userEmail, profileFullName]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -87,6 +113,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
         bookings,
         addBooking,
         cancelBooking,
+        refreshBookings,
         toastMessage,
         showToast,
         myBookingsDrawerOpen,

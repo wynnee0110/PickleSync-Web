@@ -16,7 +16,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Court, BookingReservation } from '@/types/booking';
-import { isCourtOccupied, getDynamicScheduleDates } from '@/lib/courtAvailability';
+import { getDynamicScheduleDates } from '@/lib/courtAvailability';
 import { CourtStatusBadge } from '../CourtStatusBadge';
 
 interface AdminCourtsSectionProps {
@@ -67,33 +67,15 @@ const AFTERNOON_SLOTS = [
 
 const ALL_TIME_SLOTS = [...MORNING_SLOTS, ...AFTERNOON_SLOTS];
 
-const MOCK_BOOKERS = [
-  'Marcus Lopez',
-  'Sarah Kim',
-  'Jake Torres',
-  'Priya Menon',
-  'Elena Rostova',
-  'David Chen',
-  'Jordan Vance',
-  'Liam Patel',
-  'Chloe Tan',
-  'wei Zhang',
-  'Sam Wallace',
-  'Rachel Sy',
-];
-
-function getDeterministicBooker(courtNumber: number, day: number, slotIdx: number) {
-  const idx = (courtNumber * 7 + day * 3 + slotIdx * 5) % MOCK_BOOKERS.length;
-  const name = MOCK_BOOKERS[idx];
-  const pinNum = 1000 + ((courtNumber * 313 + day * 97 + slotIdx * 53) % 9000);
-  const bkNum = 800000 + ((courtNumber * 1237 + day * 431 + slotIdx * 109) % 199999);
-  const playersCount = ((courtNumber + day + slotIdx) % 2 === 0) ? 4 : 2;
-  return {
-    id: `BK-${bkNum}`,
-    playerName: name,
-    playersCount,
-    accessPin: `SYNC-CRT${courtNumber}-${pinNum}`,
-  };
+function normalizeBookingDate(rawDate: string): string {
+  const trimmed = rawDate.trim();
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (isoMatch) {
+    const dt = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${months[dt.getMonth()]} ${dt.getDate()}, ${dt.getFullYear()}`;
+  }
+  return trimmed;
 }
 
 export function AdminCourtsSection({
@@ -122,69 +104,52 @@ export function AdminCourtsSection({
     );
   }, [ownerCourts, courts, selectedCourtId]);
 
-  // Compute all booked slots (date + time) for a given court across SCHEDULE_DATES + liveBookings
+  // Compute all real booked slots (date + time) for a given court from liveBookings
   const getBookedSlotsForCourt = (court: Court): CourtBookedSlotItem[] => {
     const results: CourtBookedSlotItem[] = [];
-    const seenKeys = new Set<string>();
 
-    // 1. Include any live reservations created in BookingProvider for this court
     liveBookings
-      .filter((b) => b.courtId === court.id || b.courtNumber === court.courtNumber)
+      .filter(
+        (b) =>
+          (b.courtId === court.id || b.courtNumber === court.courtNumber) &&
+          b.status !== 'cancelled'
+      )
       .forEach((b) => {
+        const normalizedDate = normalizeBookingDate(b.date);
         const matchedDate =
-          b.date === 'Today'
+          normalizedDate === 'Today'
             ? SCHEDULE_DATES[0]
-            : b.date === 'Tomorrow'
+            : normalizedDate === 'Tomorrow'
               ? SCHEDULE_DATES[1]
-              : SCHEDULE_DATES.find((d) => d.dateLabel === b.date) || SCHEDULE_DATES[0];
+              : SCHEDULE_DATES.find((d) => d.dateLabel === normalizedDate);
 
-        const matchedSlot = ALL_TIME_SLOTS.find((s) => s.time === b.timeSlot);
-        const key = `${matchedDate.day}-${b.timeSlot}`;
-        seenKeys.add(key);
+        const slotTimes = b.timeSlot
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const perSlotAmount =
+          slotTimes.length > 0 ? Math.round(b.totalPrice / slotTimes.length) : b.totalPrice;
 
-        results.push({
-          id: b.bookingId,
-          courtNumber: court.courtNumber,
-          dateLabel: matchedDate.dateLabel,
-          dayNumber: matchedDate.day,
-          dayTag: matchedDate.tag,
-          time: b.timeSlot,
-          endTime: matchedSlot?.endTime || '1 hr session',
-          isPeak: matchedSlot?.isPeak ?? true,
-          playerName: b.playerNames.join(', '),
-          playersCount: b.playerNames.length,
-          accessPin: b.accessPassCode,
-          amount: b.totalPrice,
-          isLiveBooking: true,
+        slotTimes.forEach((slotTime) => {
+          const matchedSlot = ALL_TIME_SLOTS.find((s) => s.time === slotTime);
+
+          results.push({
+            id: b.bookingId,
+            courtNumber: court.courtNumber,
+            dateLabel: matchedDate ? matchedDate.dateLabel : normalizedDate,
+            dayNumber: matchedDate ? matchedDate.day : -1,
+            dayTag: matchedDate ? matchedDate.tag : normalizedDate,
+            time: slotTime,
+            endTime: matchedSlot?.endTime || '1 hr session',
+            isPeak: matchedSlot?.isPeak ?? false,
+            playerName: b.playerNames.join(', '),
+            playersCount: b.playerNames.length,
+            accessPin: b.accessPassCode,
+            amount: perSlotAmount,
+            isLiveBooking: true,
+          });
         });
       });
-
-    // 2. Include scheduled occupied slots across dates from courtAvailability
-    SCHEDULE_DATES.forEach((dateObj) => {
-      ALL_TIME_SLOTS.forEach((slot, slotIdx) => {
-        const key = `${dateObj.day}-${slot.time}`;
-        if (seenKeys.has(key)) return;
-
-        if (isCourtOccupied(court.courtNumber, dateObj.day, slot.time)) {
-          const mockInfo = getDeterministicBooker(court.courtNumber, dateObj.day, slotIdx);
-          results.push({
-            id: mockInfo.id,
-            courtNumber: court.courtNumber,
-            dateLabel: dateObj.dateLabel,
-            dayNumber: dateObj.day,
-            dayTag: dateObj.tag,
-            time: slot.time,
-            endTime: slot.endTime,
-            isPeak: slot.isPeak,
-            playerName: mockInfo.playerName,
-            playersCount: mockInfo.playersCount,
-            accessPin: mockInfo.accessPin,
-            amount: slot.isPeak ? court.peakPricePerHour : court.pricePerHour,
-            isLiveBooking: false,
-          });
-        }
-      });
-    });
 
     return results;
   };
@@ -651,13 +616,8 @@ export function AdminCourtsSection({
                                   {item.playerName}
                                 </span>
                                 <span className="text-[10px] px-2 py-0.2 rounded-full bg-slate-100 text-slate-600 font-semibold">
-                                  {item.playersCount} players
+                                  {item.playersCount} player{item.playersCount === 1 ? '' : 's'}
                                 </span>
-                                {item.isLiveBooking && (
-                                  <span className="text-[10px] px-2 py-0.2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
-                                    New Pass
-                                  </span>
-                                )}
                               </div>
 
                               <div className="flex items-center gap-2 text-[11px] text-[#5f6368] mt-1 flex-wrap">

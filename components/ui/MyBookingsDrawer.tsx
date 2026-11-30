@@ -94,7 +94,9 @@ export const MyBookingsDrawer: React.FC<MyBookingsDrawerProps> = ({
                     </div>
                     <div className="col-span-2 pt-1 border-t border-slate-100 flex items-center justify-between">
                       <span className="text-slate-500">Gate Turnstile Pin:</span>
-                      <span className="font-mono font-bold text-[#4d7c0f]">*4829#</span>
+                      <span className="font-mono font-bold text-[#4d7c0f]">
+                        *{b.accessPassCode.split('-').pop() || b.accessPassCode}#
+                      </span>
                     </div>
                   </div>
 

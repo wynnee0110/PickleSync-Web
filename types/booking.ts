@@ -57,6 +57,7 @@ export interface BookingReservation {
   playerNames: string[];
   splitPayment: boolean;
   totalPrice: number;
+  status?: 'confirmed' | 'pending' | 'cancelled';
   createdAt: string;
   accessPassCode: string;
 }

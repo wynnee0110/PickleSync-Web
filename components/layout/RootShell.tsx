@@ -6,6 +6,7 @@ import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { MyBookingsDrawer } from '@/components/ui/MyBookingsDrawer';
+import { AuthModal } from '@/components/ui/AuthModal';
 import { Check } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
 
@@ -105,6 +106,9 @@ export function RootShell({ children }: { children: React.ReactNode }) {
           router.push('/book');
         }}
       />
+
+      {/* Global Account Sign In / Sign Up Modal */}
+      <AuthModal />
     </div>
   );
 }

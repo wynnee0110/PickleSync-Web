@@ -5,6 +5,7 @@ from typing import List, Dict, Any, Optional
 from threading import Lock
 from fastapi import HTTPException
 from app.supabase_client import get_supabase_client, get_supabase_admin_client
+from app.schemas.admin import AdminNotification
 from app.schemas.court import CourtBase
 from app.schemas.booking import BookingCreate, BookingResponse, CourtAvailabilityResponse
 from app.services.availability import (
@@ -65,31 +66,10 @@ _in_memory_courts: List[Dict[str, Any]] = [
     },
 ]
 
-_today_label = format_date_label(datetime.now().date())
-
-_in_memory_bookings: List[Dict[str, Any]] = [
-    {
-        "bookingId": "BK-782194",
-        "courtId": "court-1",
-        "courtName": "Court #1 · Center Court Championship",
-        "courtNumber": 1,
-        "venue": "PickleSync Arena",
-        "date": _today_label,
-        "timeSlot": "07:00 PM",
-        "durationMinutes": 60,
-        "playerNames": ["You (Host)", "Jordan Vance"],
-        "splitPayment": True,
-        "totalPrice": 200.0,
-        "status": "confirmed",
-        "createdAt": "11:20 AM",
-        "accessPassCode": "SYNC-CRT1-9428",
-    }
-]
+_in_memory_bookings: List[Dict[str, Any]] = []
 
 # Set of reserved slots: (court_id, date_str, time_slot)
-_in_memory_reserved_slots = {
-    ("court-1", _today_label, "07:00 PM"),
-}
+_in_memory_reserved_slots: set = set()
 
 
 class BookingService:
@@ -99,7 +79,7 @@ class BookingService:
         if client:
             try:
                 res = client.table("courts").select("*").order("court_number").execute()
-                if res.data:
+                if res.data is not None:
                     return [
                         CourtBase(
                             id=item["id"],
@@ -362,8 +342,8 @@ class BookingService:
         client = get_supabase_client()
         if client:
             try:
-                res = client.table("bookings").select("*").order("created_at", desc=True).limit(50).execute()
-                if res.data:
+                res = client.table("bookings").select("*").order("created_at", desc=True).limit(100).execute()
+                if res.data is not None:
                     return [
                         BookingResponse(
                             bookingId=item["id"],
@@ -378,8 +358,8 @@ class BookingService:
                             splitPayment=False,
                             totalPrice=float(item.get("total_price", 200)),
                             status=item.get("status", "confirmed"),
-                            createdAt=item.get("created_at", "Just now"),
-                            accessPassCode=item.get("access_pass_code", "SYNC-XXXX"),
+                            createdAt=item.get("created_at", ""),
+                            accessPassCode=item.get("access_pass_code", ""),
                         )
                         for item in res.data
                     ]
@@ -387,4 +367,42 @@ class BookingService:
                 logger.warning(f"Failed to query Supabase bookings, using fallback: {e}")
 
         return [BookingResponse(**b) for b in _in_memory_bookings]
+
+    @staticmethod
+    def get_notifications() -> List[AdminNotification]:
+        admin_client = get_supabase_admin_client()
+        if admin_client:
+            try:
+                res = (
+                    admin_client.table("admin_notifications")
+                    .select("*")
+                    .order("created_at", desc=True)
+                    .limit(50)
+                    .execute()
+                )
+                if res.data is not None:
+                    return [
+                        AdminNotification(
+                            id=str(item["id"]),
+                            title=item["title"],
+                            desc=item["description"],
+                            time=item.get("time_label") or item.get("created_at", ""),
+                            unread=bool(item.get("unread", False)),
+                        )
+                        for item in res.data
+                    ]
+            except Exception as e:
+                logger.warning(f"Failed to query Supabase admin_notifications: {e}")
+        return []
+
+    @staticmethod
+    def mark_all_notifications_read() -> Dict[str, Any]:
+        admin_client = get_supabase_admin_client()
+        if admin_client:
+            try:
+                admin_client.table("admin_notifications").update({"unread": False}).eq("unread", True).execute()
+                return {"success": True}
+            except Exception as e:
+                logger.warning(f"Failed to mark notifications read in Supabase: {e}")
+        return {"success": False}
 

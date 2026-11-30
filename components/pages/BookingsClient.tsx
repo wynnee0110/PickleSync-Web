@@ -72,7 +72,7 @@ export function BookingsClient() {
                     </p>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    <p className="text-xl font-black text-slate-900">${booking.totalPrice.toFixed(2)}</p>
+                    <p className="text-xl font-black text-slate-900">₱{booking.totalPrice.toFixed(2)}</p>
                     {booking.splitPayment && (
                       <p className="text-xs text-slate-400">Split payment</p>
                     )}

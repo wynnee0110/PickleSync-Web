@@ -171,3 +171,58 @@ VALUES
   ('court-2', 2, 'Court #2 · The Sonic Dome (Indoor AC)', 'PickleSync Arena', 'Main Pavilion • Bay 02', 'indoor', 'CushionX Sound-Damped Pro', 200, 200, ARRAY['Acoustic Noise Felt', 'Spinshot Ball Machine', 'Ultra-Grip Cushioning', 'Player Dugout & Chiller'], 'in_play')
 ON CONFLICT (id) DO NOTHING;
 
+
+-- ============================================================================
+-- 10. User Profiles & Role-Based Access Control (Supabase Auth)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.profiles (
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    email TEXT UNIQUE NOT NULL,
+    full_name TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT 'player' CHECK (role IN ('player', 'admin')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
+CREATE POLICY "Users can view own profile"
+    ON public.profiles FOR SELECT
+    USING (auth.uid() = id);
+
+DROP POLICY IF EXISTS "Users can update own non-role profile fields" ON public.profiles;
+CREATE POLICY "Users can update own non-role profile fields"
+    ON public.profiles FOR UPDATE
+    USING (auth.uid() = id)
+    WITH CHECK (
+        auth.uid() = id
+        AND role = (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid())
+    );
+
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    INSERT INTO public.profiles (id, email, full_name, role)
+    VALUES (
+        NEW.id,
+        NEW.email,
+        COALESCE(NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1)),
+        'player'
+    )
+    ON CONFLICT (id) DO NOTHING;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- To promote an account to admin after signup, run in Supabase SQL Editor:
+-- UPDATE public.profiles SET role = 'admin' WHERE email = 'your-admin@example.com';

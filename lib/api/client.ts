@@ -108,3 +108,60 @@ export async function updateCourtStatusAPI(courtId: string, status: string): Pro
     return false;
   }
 }
+
+export interface AdminNotificationResponse {
+  id: string;
+  title: string;
+  desc: string;
+  time: string;
+  unread: boolean;
+}
+
+export async function fetchAdminCourtsFromAPI(): Promise<Court[]> {
+  try {
+    const res = await fetch(`${API_BASE}/courts`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchAdminBookingsFromAPI(): Promise<BookingReservation[]> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/bookings`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
+    const data = await res.json();
+    return Array.isArray(data)
+      ? data.map((b: BookingReservation) => ({
+          ...b,
+          addOns: b.addOns || [],
+        }))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchAdminNotificationsFromAPI(): Promise<AdminNotificationResponse[]> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/notifications`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function markAllAdminNotificationsReadAPI(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/notifications/read-all`, {
+      method: 'POST',
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

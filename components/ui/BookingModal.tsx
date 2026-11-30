@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Court, TimeSlot, BookingReservation } from '@/types/booking';
 import { formatCurrentDate } from '@/lib/courtAvailability';
 import { createBookingAPI } from '@/lib/api/client';
+import { useAuth } from '@/components/providers/AuthProvider';
 import confetti from 'canvas-confetti';
 import { 
   X, 
@@ -43,11 +44,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   onClose,
   onConfirmBooking,
 }) => {
+  const { user, profile } = useAuth();
   const effectiveDate = date || formatCurrentDate();
   const [step, setStep] = useState<ModalStep>('confirm');
   const [confirmedReservation, setConfirmedReservation] = useState<BookingReservation | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'apple_pay' | 'wallet'>('card');
+
+  const hostPlayerName = profile?.fullName || user?.email || 'Guest Player';
 
   if (!isOpen || !court) return null;
 
@@ -81,7 +85,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         date: effectiveDate,
         timeSlots: timesToDisplay,
         durationMinutes: timesToDisplay.length * 60,
-        playerNames: ['You (Host)'],
+        playerNames: [hostPlayerName],
         totalPrice: totalPrice,
         paymentProvider: paymentMethod,
       });
@@ -100,7 +104,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         timeSlot: timesToDisplay.join(', '),
         durationMinutes: timesToDisplay.length * 60,
         addOns: [],
-        playerNames: ['You (Host)'],
+        playerNames: [hostPlayerName],
         splitPayment: false,
         totalPrice: totalPrice,
         createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import { AuthProvider } from '@/components/providers/AuthProvider';
 import { BookingProvider } from '@/components/providers/BookingProvider';
 import { RootShell } from '../components/layout/RootShell';
 
@@ -42,9 +43,11 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-white text-slate-900 selection:bg-[#bef264] selection:text-black">
-        <BookingProvider>
-          <RootShell>{children}</RootShell>
-        </BookingProvider>
+        <AuthProvider>
+          <BookingProvider>
+            <RootShell>{children}</RootShell>
+          </BookingProvider>
+        </AuthProvider>
       </body>
     </html>
   );

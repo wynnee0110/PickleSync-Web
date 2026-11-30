@@ -24,6 +24,8 @@ interface AdminHeaderProps {
   notifications: AdminNotification[];
   onMarkAllNotificationsRead: () => void;
   onSignOut: () => void;
+  adminName?: string;
+  adminEmail?: string;
 }
 
 export function AdminHeader({
@@ -35,12 +37,15 @@ export function AdminHeader({
   notifications,
   onMarkAllNotificationsRead,
   onSignOut,
+  adminName = 'Club Administrator',
+  adminEmail = '',
 }: AdminHeaderProps) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showAppsMenu, setShowAppsMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
+  const adminInitial = (adminName.trim()[0] || adminEmail.trim()[0] || 'A').toUpperCase();
 
   return (
     <header className="h-16 bg-white border-b border-[#dadce0] flex items-center justify-between px-4 sm:px-6 flex-shrink-0 z-20">
@@ -117,25 +122,33 @@ export function AdminHeader({
             <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-[#dadce0] shadow-[0_4px_16px_rgba(60,64,67,0.18)] p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="flex items-center justify-between pb-3 border-b border-[#f1f3f4]">
                 <span className="text-sm font-semibold text-[#1f1f1f]">Notifications</span>
-                <button
-                  type="button"
-                  onClick={onMarkAllNotificationsRead}
-                  className="text-xs text-[#0b57d0] hover:underline cursor-pointer font-medium"
-                >
-                  Mark all read
-                </button>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={onMarkAllNotificationsRead}
+                    className="text-xs text-[#0b57d0] hover:underline cursor-pointer font-medium"
+                  >
+                    Mark all read
+                  </button>
+                )}
               </div>
               <div className="divide-y divide-[#f1f3f4] max-h-72 overflow-y-auto">
-                {notifications.map((n) => (
-                  <div key={n.id} className="py-2.5 flex items-start gap-3 hover:bg-[#f8fafd] px-1 rounded-lg">
-                    <div className={`h-2 w-2 rounded-full mt-1.5 flex-shrink-0 ${n.unread ? 'bg-[#0b57d0]' : 'bg-transparent'}`} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-[#1f1f1f]">{n.title}</p>
-                      <p className="text-xs text-[#5f6368] mt-0.5 line-clamp-2">{n.desc}</p>
-                      <p className="text-[10px] text-[#747775] mt-1">{n.time}</p>
-                    </div>
+                {notifications.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-[#747775]">
+                    No notifications yet.
                   </div>
-                ))}
+                ) : (
+                  notifications.map((n) => (
+                    <div key={n.id} className="py-2.5 flex items-start gap-3 hover:bg-[#f8fafd] px-1 rounded-lg">
+                      <div className={`h-2 w-2 rounded-full mt-1.5 flex-shrink-0 ${n.unread ? 'bg-[#0b57d0]' : 'bg-transparent'}`} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-semibold text-[#1f1f1f]">{n.title}</p>
+                        <p className="text-xs text-[#5f6368] mt-0.5 line-clamp-2">{n.desc}</p>
+                        <p className="text-[10px] text-[#747775] mt-1">{n.time}</p>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -195,29 +208,29 @@ export function AdminHeader({
 
         {/* Profile Avatar */}
         <div className="relative ml-1">
-          <button
-            type="button"
-            onClick={() => {
-              setShowUserMenu(!showUserMenu);
-              setShowNotifications(false);
-              setShowAppsMenu(false);
-            }}
-            className="flex items-center justify-center h-8 w-8 rounded-full bg-[#0b57d0] text-white text-xs font-semibold hover:ring-2 hover:ring-[#0b57d0]/30 transition-all cursor-pointer"
-            title="Google Account: Club Administrator"
-          >
-            A
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowUserMenu(!showUserMenu);
+                setShowNotifications(false);
+                setShowAppsMenu(false);
+              }}
+              className="flex items-center justify-center h-8 w-8 rounded-full bg-[#0b57d0] text-white text-xs font-semibold hover:ring-2 hover:ring-[#0b57d0]/30 transition-all cursor-pointer"
+              title={`Account: ${adminEmail || adminName}`}
+            >
+              {adminInitial}
+            </button>
 
-          {/* User Account Popover */}
-          {showUserMenu && (
-            <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white border border-[#dadce0] shadow-[0_4px_16px_rgba(60,64,67,0.18)] p-4 z-50 text-center">
-              <div className="flex flex-col items-center pb-3 border-b border-[#f1f3f4]">
-                <div className="h-12 w-12 rounded-full bg-[#0b57d0] text-white text-lg font-bold flex items-center justify-center mb-2">
-                  A
+            {/* User Account Popover */}
+            {showUserMenu && (
+              <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white border border-[#dadce0] shadow-[0_4px_16px_rgba(60,64,67,0.18)] p-4 z-50 text-center">
+                <div className="flex flex-col items-center pb-3 border-b border-[#f1f3f4]">
+                  <div className="h-12 w-12 rounded-full bg-[#0b57d0] text-white text-lg font-bold flex items-center justify-center mb-2">
+                    {adminInitial}
+                  </div>
+                  <span className="text-sm font-semibold text-[#1f1f1f]">{adminName}</span>
+                  {adminEmail && <span className="text-xs text-[#5f6368]">{adminEmail}</span>}
                 </div>
-                <span className="text-sm font-semibold text-[#1f1f1f]">Club Manager</span>
-                <span className="text-xs text-[#5f6368]">admin@picklesync.com</span>
-              </div>
               <div className="pt-3 space-y-1">
                 <Link
                   href="/"

@@ -27,7 +27,7 @@ export function AdminBookingsSection({
 
         {/* Filter tabs */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          {(['all', 'live', 'confirmed', 'pending'] as const).map((tab) => (
+          {(['all', 'confirmed', 'pending', 'cancelled'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -38,7 +38,7 @@ export function AdminBookingsSection({
                   : 'text-[#5f6368] hover:bg-[#f1f3f4]'
               }`}
             >
-              {tab === 'live' ? 'Live Session' : tab}
+              {tab}
             </button>
           ))}
         </div>
@@ -67,12 +67,7 @@ export function AdminBookingsSection({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="text-xs font-semibold text-[#1f1f1f] truncate">{b.player}</p>
-                    {b.isLive && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#e6f4ea] text-[#137333] text-[10px] font-semibold">
-                        <span className="h-1 w-1 rounded-full bg-[#1e8e3e] animate-pulse" />
-                        Active Session
-                      </span>
-                    )}
+                    <span className="font-mono text-[10px] text-[#5f6368]">{b.id}</span>
                   </div>
                   <p className="text-[11px] text-[#5f6368] mt-0.5 truncate">
                     {b.court} · {b.time}
@@ -83,11 +78,11 @@ export function AdminBookingsSection({
               {/* Right side amount & action */}
               <div className="flex items-center gap-3 ml-3 text-right">
                 <div>
-                  <p className="text-xs font-semibold text-[#1f1f1f]">₱{b.amount}</p>
+                  <p className="text-xs font-semibold text-[#1f1f1f]">₱{b.amount.toLocaleString()}</p>
                   <BookingStatusBadge status={b.status} />
                 </div>
 
-                {b.isLive && (
+                {b.status !== 'cancelled' && (
                   <button
                     type="button"
                     onClick={() => onCancelBooking(b.id)}

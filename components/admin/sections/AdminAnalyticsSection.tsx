@@ -21,7 +21,13 @@ export function AdminAnalyticsSection({
   maintenanceCourts,
   onQuickReserve,
 }: AdminAnalyticsSectionProps) {
-  const maxRevenueBar = Math.max(...weeklyRevenue.map((d) => d.value));
+  const maxRevenueBar = Math.max(1, ...weeklyRevenue.map((d) => d.value));
+  const totalSevenDayRevenue = weeklyRevenue.reduce((sum, d) => sum + d.value, 0);
+  const peakDay = weeklyRevenue.reduce<WeeklyRevenueItem | null>(
+    (best, current) => (!best || current.value > best.value ? current : best),
+    null
+  );
+  const safeTotalCourts = Math.max(1, totalCourts);
 
   return (
     <section aria-label="Analytics & Resource Overview" className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -29,12 +35,12 @@ export function AdminAnalyticsSection({
       <div className="lg:col-span-2 bg-white rounded-2xl border border-[#dadce0] p-5 sm:p-6 shadow-[0_1px_2px_rgba(60,64,67,0.06)]">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-sm font-semibold text-[#1f1f1f]">Weekly Revenue Overview</h2>
-            <p className="text-xs text-[#5f6368] mt-0.5">Court bookings and facility passes for last 7 days</p>
+            <h2 className="text-sm font-semibold text-[#1f1f1f]">7-Day Revenue Overview</h2>
+            <p className="text-xs text-[#5f6368] mt-0.5">Confirmed court bookings over the past 7 days</p>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#137333] bg-[#e6f4ea] px-2.5 py-1 rounded-full">
             <TrendingUp className="h-3.5 w-3.5" />
-            +22% vs previous period
+            ₱{totalSevenDayRevenue.toLocaleString()} total
           </div>
         </div>
 
@@ -42,27 +48,28 @@ export function AdminAnalyticsSection({
         <div className="pt-4 pb-2 border-b border-[#f1f3f4]">
           <div className="flex items-end gap-3 sm:gap-6 h-44">
             {weeklyRevenue.map((d) => {
-              const heightPercent = Math.round((d.value / maxRevenueBar) * 100);
-              const isSunday = d.day === 'Sun';
+              const heightPercent = d.value > 0 ? Math.round((d.value / maxRevenueBar) * 100) : 0;
               return (
-                <div key={d.day} className="flex-1 flex flex-col items-center h-full justify-end group">
+                <div key={d.dateLabel} className="flex-1 flex flex-col items-center h-full justify-end group">
                   <div className="relative w-full flex flex-col items-center justify-end h-full">
                     {/* Hover Tooltip */}
                     <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 bg-[#202124] text-white text-[11px] font-medium py-1 px-2 rounded-md shadow-md pointer-events-none whitespace-nowrap z-10">
-                      ₱{d.value.toLocaleString()}
+                      {d.dateLabel}: ₱{d.value.toLocaleString()}
                     </div>
                     <div
                       className={`w-full max-w-[36px] rounded-t-lg transition-all duration-300 ${
-                        isSunday
-                          ? 'bg-[#0b57d0] hover:bg-[#0842a0]'
-                          : 'bg-[#d3e3fd] hover:bg-[#a8c7fa]'
+                        d.value === 0
+                          ? 'bg-[#f1f3f4]'
+                          : d.isToday
+                            ? 'bg-[#0b57d0] hover:bg-[#0842a0]'
+                            : 'bg-[#d3e3fd] hover:bg-[#a8c7fa]'
                       }`}
                       style={{ height: `${heightPercent}%`, minHeight: '6px' }}
                     />
                   </div>
                   <span
                     className={`text-xs mt-2 font-medium ${
-                      isSunday ? 'text-[#0b57d0] font-semibold' : 'text-[#747775]'
+                      d.isToday ? 'text-[#0b57d0] font-semibold' : 'text-[#747775]'
                     }`}
                   >
                     {d.day}
@@ -76,8 +83,13 @@ export function AdminAnalyticsSection({
         {/* Baseline legend */}
         <div className="flex items-center justify-between text-[11px] text-[#747775] pt-3">
           <span>Baseline: ₱0</span>
-          <span>Peak day: Sat (₱9,400)</span>
-          <span>Total 7-day revenue: ₱39,550</span>
+          <span>
+            Peak day:{' '}
+            {peakDay && peakDay.value > 0
+              ? `${peakDay.day} (₱${peakDay.value.toLocaleString()})`
+              : 'No revenue yet'}
+          </span>
+          <span>Total 7-day revenue: ₱{totalSevenDayRevenue.toLocaleString()}</span>
         </div>
       </div>
 
@@ -94,22 +106,22 @@ export function AdminAnalyticsSection({
             <div className="h-3 w-full bg-[#f1f3f4] rounded-full overflow-hidden flex">
               <div
                 title={`Available: ${availableCourts}`}
-                style={{ width: `${(availableCourts / totalCourts) * 100}%` }}
+                style={{ width: `${(availableCourts / safeTotalCourts) * 100}%` }}
                 className="h-full bg-[#1e8e3e]"
               />
               <div
                 title={`In Play: ${inPlayCourts}`}
-                style={{ width: `${(inPlayCourts / totalCourts) * 100}%` }}
+                style={{ width: `${(inPlayCourts / safeTotalCourts) * 100}%` }}
                 className="h-full bg-[#ea8600]"
               />
               <div
                 title={`Reserved: ${reservedCourts}`}
-                style={{ width: `${(reservedCourts / totalCourts) * 100}%` }}
+                style={{ width: `${(reservedCourts / safeTotalCourts) * 100}%` }}
                 className="h-full bg-[#1a73e8]"
               />
               <div
                 title={`Maintenance: ${maintenanceCourts}`}
-                style={{ width: `${(maintenanceCourts / totalCourts) * 100}%` }}
+                style={{ width: `${(maintenanceCourts / safeTotalCourts) * 100}%` }}
                 className="h-full bg-[#d93025]"
               />
             </div>
