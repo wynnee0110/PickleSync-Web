@@ -16,10 +16,15 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
+    // Only proxy to an external FastAPI backend when BACKEND_API_URL is explicitly configured.
+    // By default, Next.js serves the built-in App Router API handlers under app/api/v1/*.
+    if (!process.env.BACKEND_API_URL) {
+      return [];
+    }
     return [
       {
         source: '/api/v1/:path*',
-        destination: `${process.env.BACKEND_API_URL || 'http://127.0.0.1:8000'}/api/v1/:path*`,
+        destination: `${process.env.BACKEND_API_URL.replace(/\/+$/, '')}/api/v1/:path*`,
       },
     ];
   },
