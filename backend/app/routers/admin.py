@@ -1,11 +1,24 @@
 from typing import List, Dict, Any
-from fastapi import APIRouter, Path, Body
+from fastapi import APIRouter, Path, Body, Depends
+from app.auth import AuthenticatedUser, require_admin
 from app.schemas.admin import AdminMetrics, AdminNotification
 from app.schemas.court import CourtBase, CourtStatusUpdate
 from app.schemas.booking import BookingResponse
 from app.services.booking_service import BookingService
 
-router = APIRouter(prefix="/admin", tags=["Admin Operations"])
+router = APIRouter(
+    prefix="/admin",
+    tags=["Admin Operations"],
+    dependencies=[Depends(require_admin)],
+)
+
+
+@router.get("/me", response_model=AuthenticatedUser)
+def get_admin_me(current_admin: AuthenticatedUser = Depends(require_admin)):
+    """
+    Returns the authenticated administrator's identity verified via Supabase JWT.
+    """
+    return current_admin
 
 
 @router.get("/metrics", response_model=AdminMetrics)

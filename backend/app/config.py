@@ -16,6 +16,17 @@ class Settings(BaseSettings):
     SUPABASE_URL: str = ""
     SUPABASE_KEY: str = ""
     SUPABASE_SERVICE_KEY: str = ""
+
+    # Comma-separated admin emails allowlist (in addition to profiles.role='admin' & app_metadata.role='admin')
+    ADMIN_EMAILS: str = ""
+
+    @property
+    def admin_email_set(self) -> set[str]:
+        return {
+            email.strip().lower()
+            for email in self.ADMIN_EMAILS.split(",")
+            if email.strip()
+        }
     
     # Business Rules
     MAX_ADVANCE_DAYS: int = 5
